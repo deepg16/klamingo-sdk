@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=75"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "klamingo"
+version = "0.2.0"
+description = "Official thin Python SDK for the Klamingo API (macro, liquidity, SEC 8-K, and outbound webhooks)."
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "httpx>=0.24",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8",
+    "ruff",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+klamingo = ["py.typed"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

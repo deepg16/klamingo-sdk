@@ -1,0 +1,14 @@
+{
+  "name": "klamingo",
+  "version": "1.1.0",
+  "description": "Dual-time U.S. macro, central bank liquidity, energy, and SEC Form 8-K financial intelligence over Streamable HTTP MCP with SHA-256 provenance.",
+  "contextFileName": "GEMINI.md",
+  "mcpServers": {
+    "klamingo": {
+      "httpUrl": "https://api.klamingo.dev/mcp",
+      "headers": {
+        "Authorization": "Bearer ${KLAMINGO_API_KEY}"
+      }
+    }
+  }
+}

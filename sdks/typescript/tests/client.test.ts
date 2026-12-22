@@ -1,0 +1,208 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { KlamingoAPIError, KlamingoClient, SDK_VERSION } from "../src/index.ts";
+
+interface CapturedCall {
+  url: URL;
+  method: string;
+  headers: Record<string, string>;
+  body: string | null;
+}
+
+test("KlamingoClient wraps all REST and webhook endpoints with exact query serialization", async () => {
+  const calls: CapturedCall[] = [];
+  const recordId = "11111111-2222-3333-4444-555555555555";
+  const webhookId = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee";
+
+  const mockFetch: typeof globalThis.fetch = async (input, init) => {
+    const url = new URL(typeof input === "string" ? input : input.toString());
+    const method = init?.method ?? "GET";
+    const headers = (init?.headers ?? {}) as Record<string, string>;
+    const body = typeof init?.body === "string" ? init.body : null;
+    calls.push({ url, method, headers, body });
+
+    const json = (data: unknown, status = 200) =>
+      new Response(JSON.stringify(data), {
+        status,
+        headers: { "Content-Type": "application/json" },
+      });
+
+    if (url.pathname === "/v1/catalog") return json({ count: 25, datasets: [] });
+    if (url.pathname === "/v1/observations") {
+      return json({ series_id: "us.fed.h41.total_assets", count: 1, observations: [] });
+    }
+    if (url.pathname === "/v1/derived/net-liquidity") {
+      return json({
+        as_of: "2026-12-18T22:00:00Z",
+        time_mode: "source_known",
+        unit: "USD_MILLIONS",
+        formula: "fed_total_assets - tga_closing_balance - on_rrp_balance",
+        count: 1,
+        latest: { net_liquidity_usd_millions: 5950000.0 },
+        series: [],
+      });
+    }
+    if (url.pathname === "/v1/revisions") {
+      return json({ series_id: "us.bea.nipa.real_gdp_qoq_saar", revision_count: 3, net_revision_delta: "0.5" });
+    }
+    if (url.pathname === "/v1/events") return json({ count: 2, events: [] });
+    if (url.pathname === `/v1/provenance/${recordId}`) {
+      return json({ record_id: recordId, raw_sha256: "a".repeat(64) });
+    }
+    if (url.pathname === "/v1/status/health") {
+      return json({ status: "healthy", uptime_30d_percent: 100.0, sources: {}, canary: {} });
+    }
+    if (method === "GET" && url.pathname === "/v1/webhooks") {
+      return json({ count: 1, webhooks: [{ webhook_id: webhookId }] });
+    }
+    if (method === "POST" && url.pathname === "/v1/webhooks") {
+      return json({ webhook_id: webhookId, signing_secret: "whsec_klm_ts" }, 201);
+    }
+    if (method === "POST" && url.pathname === `/v1/webhooks/${webhookId}/test`) {
+      return json({ delivery_id: "del_1", webhook_id: webhookId, status: "queued" }, 202);
+    }
+    if (method === "GET" && url.pathname === `/v1/webhooks/${webhookId}/deliveries`) {
+      return json({ webhook_id: webhookId, count: 0, deliveries: [] });
+    }
+    if (method === "DELETE" && url.pathname === `/v1/webhooks/${webhookId}`) {
+      return json({ deleted: true, webhook_id: webhookId });
+    }
+    return json({ detail: "Not found" }, 404);
+  };
+
+  assert.equal(SDK_VERSION, "0.2.0");
+  const client = new KlamingoClient({ apiKey: "klm_sbx_ts_test", fetch: mockFetch });
+
+  assert.equal((await client.getCatalog()).count, 25);
+  assert.equal(
+    (
+      await client.getObservations("us.fed.h41.total_assets", {
+        asOf: new Date("2026-11-19T21:30:00Z"),
+        timeMode: "source_known",
+        startDate: "2026-01-01",
+        endDate: new Date("2026-12-31T00:00:00Z"),
+        limit: 50,
+        includeAnalytics: true,
+      })
+    ).count,
+    1,
+  );
+  assert.equal(
+    (
+      await client.getNetLiquidity({
+        asOf: new Date("2026-12-18T22:00:00Z"),
+        timeMode: "source_known",
+        limit: 5,
+      })
+    ).latest?.net_liquidity_usd_millions,
+    5950000.0,
+  );
+  assert.equal(
+    (
+      await client.getRevisions("us.bea.nipa.real_gdp_qoq_saar", {
+        observationEnd: "2026-09-30",
+        limit: 10,
+      })
+    ).net_revision_delta,
+    "0.5",
+  );
+  assert.equal(
+    (
+      await client.getEvents({
+        domainId: "macro.us.fed_policy",
+        sourceId: "fed_board_rss",
+        eventType: "fed.fomc.statement",
+        asOf: "2026-12-18T21:00:00Z",
+        timeMode: "source_known",
+        limit: 10,
+      })
+    ).count,
+    2,
+  );
+  assert.equal((await client.getProvenance(recordId)).record_id, recordId);
+  assert.equal((await client.getHealth()).status, "healthy");
+  assert.equal((await client.listWebhooks()).count, 1);
+  assert.equal(
+    (
+      await client.createWebhook({
+        targetUrl: "https://hooks.example.com/klamingo",
+        domains: ["corporate.us.sec_filings"],
+        eventTypes: ["sec.8k.earnings_release"],
+      })
+    ).webhook_id,
+    webhookId,
+  );
+  assert.equal((await client.testWebhook(webhookId)).status, "queued");
+  assert.equal((await client.listWebhookDeliveries(webhookId, 5)).count, 0);
+  assert.equal((await client.deleteWebhook(webhookId)).deleted, true);
+
+  for (const call of calls) {
+    assert.equal(call.headers.Authorization, "Bearer klm_sbx_ts_test");
+  }
+
+  const obsSearch = calls[1].url.searchParams;
+  assert.equal(obsSearch.get("series_id"), "us.fed.h41.total_assets");
+  assert.equal(obsSearch.get("as_of"), "2026-11-19T21:30:00.000Z");
+  assert.equal(obsSearch.get("time_mode"), "source_known");
+  assert.equal(obsSearch.get("start_date"), "2026-01-01");
+  assert.equal(obsSearch.get("end_date"), "2026-12-31");
+  assert.equal(obsSearch.get("limit"), "50");
+  assert.equal(obsSearch.get("include_analytics"), "true");
+
+  const liqSearch = calls[2].url.searchParams;
+  assert.equal(liqSearch.get("as_of"), "2026-12-18T22:00:00.000Z");
+  assert.equal(liqSearch.get("time_mode"), "source_known");
+  assert.equal(liqSearch.get("limit"), "5");
+
+  const evSearch = calls[4].url.searchParams;
+  assert.equal(evSearch.get("source_id"), "fed_board_rss");
+  assert.equal(evSearch.get("as_of"), "2026-12-18T21:00:00Z");
+  assert.equal(evSearch.get("time_mode"), "source_known");
+
+  assert.deepEqual(JSON.parse(calls[8].body ?? "{}"), {
+    target_url: "https://hooks.example.com/klamingo",
+    domains: ["corporate.us.sec_filings"],
+    event_types: ["sec.8k.earnings_release"],
+  });
+});
+
+test("KlamingoClient throws KlamingoAPIError with statusCode, body, and rateLimitRemaining", async () => {
+  const mockFetch: typeof globalThis.fetch = async (input) => {
+    const url = new URL(typeof input === "string" ? input : input.toString());
+    if (url.pathname === "/v1/observations") {
+      return new Response(JSON.stringify({ detail: "Monthly quota exceeded." }), {
+        status: 429,
+        headers: {
+          "Content-Type": "application/json",
+          "X-RateLimit-Limit": "1000",
+          "X-RateLimit-Remaining": "0",
+        },
+      });
+    }
+    return new Response("Unauthorized", { status: 401 });
+  };
+
+  const client = new KlamingoClient({ apiKey: "klm_sbx_quota", fetch: mockFetch });
+
+  await assert.rejects(
+    () => client.getObservations("us.treasury.dts.tga_closing_balance"),
+    (err: unknown) => {
+      assert.ok(err instanceof KlamingoAPIError);
+      assert.equal(err.statusCode, 429);
+      assert.match(err.message, /Monthly quota exceeded/);
+      assert.deepEqual(err.responseBody, { detail: "Monthly quota exceeded." });
+      assert.equal(err.rateLimitRemaining, 0);
+      return true;
+    },
+  );
+
+  await assert.rejects(
+    () => client.getEvents(),
+    (err: unknown) => {
+      assert.ok(err instanceof KlamingoAPIError);
+      assert.equal(err.statusCode, 401);
+      assert.equal(err.rateLimitRemaining, null);
+      return true;
+    },
+  );
+});
