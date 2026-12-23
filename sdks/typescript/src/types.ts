@@ -1,4 +1,5 @@
 export type TimeMode = "source_known" | "platform_known";
+export type AlignmentMode = "knowledge_date" | "observation_date";
 
 export interface KlamingoClientOptions {
   apiKey?: string;
@@ -38,11 +39,18 @@ export interface Observation {
   superseded_at: string | null;
   timestamp_precision: string;
   coverage_class: string;
+  conservative_available_at?: string | null;
+  vintage_stage?: "advance" | "second" | "third" | "annual_revision" | string | null;
+  acquisition_method?: "live_capture" | "official_archive_backfill" | string | null;
+  evidence_format?: string | null;
+  parser_version?: string | null;
   revision_number: number;
   supersedes_id: string | null;
   raw_s3_uri: string;
   raw_sha256: string;
   evidence_url: string;
+  batch_id?: string | null;
+  publication_id?: number | null;
 }
 
 export interface GetObservationsParams {
@@ -74,7 +82,10 @@ export interface ObservationsResponse {
 export interface GetNetLiquidityParams {
   asOf?: string | Date;
   timeMode?: TimeMode;
+  alignmentMode?: AlignmentMode;
+  calendarTimezone?: string;
   limit?: number;
+  allowConservativeBounds?: boolean;
 }
 
 export interface NetLiquidityComponent {
@@ -82,11 +93,18 @@ export interface NetLiquidityComponent {
   value_numeric: string;
   observation_end: string;
   published_at: string | null;
+  available_at?: string;
+  timestamp_precision?: string;
+  timestamp_basis?: string;
+  conservative_available_at?: string | null;
+  age_days?: number | null;
+  revision_number?: number;
   raw_sha256: string;
 }
 
 export interface NetLiquidityPoint {
   date: string;
+  is_partial_day?: boolean;
   net_liquidity_usd_millions: number;
   fed_total_assets: number;
   tga_closing_balance: number;
@@ -105,16 +123,21 @@ export interface NetLiquidityLatest extends NetLiquidityPoint {
 export interface NetLiquidityResponse {
   as_of: string;
   time_mode: TimeMode;
+  alignment_mode?: AlignmentMode;
+  calendar_timezone?: string;
+  allow_conservative_bounds?: boolean;
   unit: string;
   formula: string;
+  methodology_note?: string;
+  data_version?: number;
+  snapshot_id?: number;
   count: number;
   latest: NetLiquidityLatest | null;
   series: NetLiquidityPoint[];
 }
 
 export interface GetRevisionsParams {
-  observationEnd?: string | Date;
-  limit?: number;
+  observationEnd: string | Date;
 }
 
 export interface RevisionsResponse {
@@ -125,6 +148,14 @@ export interface RevisionsResponse {
   latest_value: string | null;
   net_revision_delta: string | null;
   revisions: Observation[];
+}
+
+export interface FomcParsed {
+  policy_action: string | null;
+  target_range_low_pct: number | null;
+  target_range_high_pct: number | null;
+  vote_for: number | null;
+  vote_against: number | null;
 }
 
 export interface EventEntry {
@@ -143,7 +174,26 @@ export interface EventEntry {
   raw_sha256: string;
   source_url: string;
   supersedes_id: string | null;
+  evidence_format?: string | null;
+  parser_version?: string | null;
+  batch_id?: string | null;
+  publication_id?: number | null;
+  // Deterministic SEC Form 8-K enrichments
+  item_codes?: string[];
+  item_labels?: Record<string, string>;
+  materiality_tier?: "critical" | "standard" | "routine" | string;
+  market_session?: "pre_market" | "regular_hours" | "after_hours" | string;
+  is_amendment?: boolean;
+  prior_8k_accession?: string | null;
+  parent_match_status?: "matched" | "unresolved" | "not_applicable" | string;
+  parent_match_confidence?: "high" | "medium" | "none" | string;
+  // Deterministic Federal Reserve RSS enrichments
+  release_category?: string;
+  is_policy_decision?: boolean;
+  fomc_parsed?: FomcParsed | null;
 }
+
+export type EventRecord = EventEntry;
 
 export interface GetEventsParams {
   domainId?: string;
@@ -157,11 +207,21 @@ export interface GetEventsParams {
 }
 
 export interface EventsResponse {
+  data_version?: number;
+  snapshot_id?: number;
   count: number;
   events: EventEntry[];
 }
 
-export interface ProvenanceResponse {
+export interface ProvenanceHashMetadata {
+  hash_algorithm: "sha256" | string;
+  hash_scope: "uncompressed_archive_bytes" | string;
+  evidence_format: string;
+  parser_version: string;
+}
+
+export interface ObservationProvenanceResponse extends ProvenanceHashMetadata {
+  record_kind: "observation";
   record_id: string;
   series_id: string;
   observation_start: string;
@@ -171,13 +231,46 @@ export interface ProvenanceResponse {
   published_at: string | null;
   first_seen_at: string;
   available_at: string;
+  superseded_at?: string | null;
+  timestamp_precision?: string;
+  coverage_class?: string;
+  conservative_available_at?: string | null;
+  vintage_stage?: string | null;
+  acquisition_method?: string | null;
   revision_number: number;
   supersedes_id: string | null;
   raw_s3_uri: string;
   raw_sha256: string;
   evidence_url: string;
-  attribution_text?: string;
+  source_id?: string | null;
+  title?: string | null;
+  attribution_text?: string | null;
+  batch_id?: string | null;
+  publication_id?: number | null;
 }
+
+export interface EventProvenanceResponse extends ProvenanceHashMetadata {
+  record_kind: "event";
+  event_id: string;
+  domain_id: string;
+  event_type: string;
+  source_id: string;
+  source_event_id: string;
+  cik: string | null;
+  ticker: string | null;
+  published_at: string;
+  first_seen_at: string;
+  available_at: string;
+  payload_json: Record<string, unknown>;
+  raw_s3_uri: string;
+  raw_sha256: string;
+  source_url: string;
+  supersedes_id: string | null;
+  batch_id?: string | null;
+  publication_id?: number | null;
+}
+
+export type ProvenanceResponse = ObservationProvenanceResponse | EventProvenanceResponse;
 
 export interface SourceHealth {
   status: "fresh" | "stale" | "unknown" | string;

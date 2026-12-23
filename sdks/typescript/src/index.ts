@@ -7,6 +7,7 @@ export {
 export { KlamingoAPIError } from "./errors.ts";
 export { verifyKlamingoSignature } from "./webhooks.ts";
 export type {
+  AlignmentMode,
   CanaryHealth,
   CatalogResponse,
   CoverageSummary,
@@ -15,7 +16,10 @@ export type {
   DatasetCatalogEntry,
   DeleteWebhookResponse,
   EventEntry,
+  EventProvenanceResponse,
+  EventRecord,
   EventsResponse,
+  FomcParsed,
   GetEventsParams,
   GetNetLiquidityParams,
   GetObservationsParams,
@@ -27,7 +31,9 @@ export type {
   NetLiquidityPoint,
   NetLiquidityResponse,
   Observation,
+  ObservationProvenanceResponse,
   ObservationsResponse,
+  ProvenanceHashMetadata,
   ProvenanceResponse,
   RevisionsResponse,
   SourceHealth,

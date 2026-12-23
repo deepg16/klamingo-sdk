@@ -15,9 +15,10 @@ if TYPE_CHECKING:
 
 DEFAULT_BASE_URL = "https://api.klamingo.dev"
 DEFAULT_TIMEOUT = 15.0
-SDK_VERSION = "0.2.0"
+SDK_VERSION = "0.3.0"
 
 TimeMode = Literal["source_known", "platform_known"]
+AlignmentMode = Literal["knowledge_date", "observation_date"]
 
 
 def _serialize_temporal(value: str | date | datetime | None) -> str | None:
@@ -129,14 +130,20 @@ class KlamingoClient:
         *,
         as_of: str | datetime | None = None,
         time_mode: TimeMode = "source_known",
+        alignment_mode: AlignmentMode = "knowledge_date",
+        calendar_timezone: str | None = None,
         limit: int = 30,
+        allow_conservative_bounds: bool = True,
     ) -> dict[str, Any]:
         """Compute point-in-time U.S. Net Liquidity (Fed H.4.1 Assets - TGA - ON RRP)."""
         params = _compact_params(
             {
                 "as_of": _serialize_temporal(as_of),
                 "time_mode": time_mode,
+                "alignment_mode": alignment_mode,
+                "calendar_timezone": calendar_timezone,
                 "limit": limit,
+                "allow_conservative_bounds": "true" if allow_conservative_bounds else "false",
             }
         )
         return self._request("GET", "/v1/derived/net-liquidity", params=params)
@@ -144,16 +151,13 @@ class KlamingoClient:
     def get_revisions(
         self,
         series_id: str,
-        *,
-        observation_end: str | date | None = None,
-        limit: int | None = None,
+        observation_end: str | date,
     ) -> dict[str, Any]:
         """Retrieve full append-only revision history and net delta for a period."""
         params = _compact_params(
             {
                 "series_id": series_id,
                 "observation_end": _serialize_temporal(observation_end),
-                "limit": limit,
             }
         )
         return self._request("GET", "/v1/revisions", params=params)
@@ -312,14 +316,20 @@ class AsyncKlamingoClient:
         *,
         as_of: str | datetime | None = None,
         time_mode: TimeMode = "source_known",
+        alignment_mode: AlignmentMode = "knowledge_date",
+        calendar_timezone: str | None = None,
         limit: int = 30,
+        allow_conservative_bounds: bool = True,
     ) -> dict[str, Any]:
         """Compute point-in-time U.S. Net Liquidity (Fed H.4.1 Assets - TGA - ON RRP)."""
         params = _compact_params(
             {
                 "as_of": _serialize_temporal(as_of),
                 "time_mode": time_mode,
+                "alignment_mode": alignment_mode,
+                "calendar_timezone": calendar_timezone,
                 "limit": limit,
+                "allow_conservative_bounds": "true" if allow_conservative_bounds else "false",
             }
         )
         return await self._request("GET", "/v1/derived/net-liquidity", params=params)
@@ -327,16 +337,13 @@ class AsyncKlamingoClient:
     async def get_revisions(
         self,
         series_id: str,
-        *,
-        observation_end: str | date | None = None,
-        limit: int | None = None,
+        observation_end: str | date,
     ) -> dict[str, Any]:
         """Retrieve full append-only revision history and net delta for a period."""
         params = _compact_params(
             {
                 "series_id": series_id,
                 "observation_end": _serialize_temporal(observation_end),
-                "limit": limit,
             }
         )
         return await self._request("GET", "/v1/revisions", params=params)

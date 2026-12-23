@@ -58,7 +58,7 @@ def test_sync_client_all_endpoints_and_query_serialization() -> None:
         return httpx.Response(404, json={"detail": "Not found"})
 
     transport = httpx.MockTransport(handler)
-    assert __version__ == "0.2.0"
+    assert __version__ == "0.3.0"
     with KlamingoClient(api_key="klm_sbx_test123", transport=transport) as client:
         assert client.get_catalog()["count"] == 25
         obs = client.get_observations(
@@ -75,14 +75,16 @@ def test_sync_client_all_endpoints_and_query_serialization() -> None:
         liq = client.get_net_liquidity(
             as_of=datetime(2026, 12, 18, 22, 0, tzinfo=UTC),
             time_mode="source_known",
+            alignment_mode="observation_date",
+            calendar_timezone="America/New_York",
             limit=5,
+            allow_conservative_bounds=False,
         )
         assert liq["latest"]["net_liquidity_usd_millions"] == 5950000.0
 
         rev = client.get_revisions(
             "us.bea.nipa.real_gdp_qoq_saar",
             observation_end=date(2026, 9, 30),
-            limit=10,
         )
         assert rev["revision_count"] == 3
 
@@ -129,13 +131,15 @@ def test_sync_client_all_endpoints_and_query_serialization() -> None:
     assert liq_params == {
         "as_of": "2026-12-18T22:00:00+00:00",
         "time_mode": "source_known",
+        "alignment_mode": "observation_date",
+        "calendar_timezone": "America/New_York",
         "limit": "5",
+        "allow_conservative_bounds": "false",
     }
     rev_params = seen[3][2]
     assert rev_params == {
         "series_id": "us.bea.nipa.real_gdp_qoq_saar",
         "observation_end": "2026-09-30",
-        "limit": "10",
     }
     ev_params = seen[4][2]
     assert ev_params["source_id"] == "fed_board_rss"
@@ -211,7 +215,11 @@ def test_async_client_all_core_methods() -> None:
         async with AsyncKlamingoClient(api_key="klm_pro_async", transport=transport) as client:
             assert (await client.get_catalog())["count"] == 25
             assert (await client.get_observations("us.fed.h41.total_assets", limit=2, include_analytics=False))["count"] == 2
-            assert (await client.get_net_liquidity(limit=1))["latest"]["net_liquidity_usd_millions"] == 6000000.0
+            assert (
+                await client.get_net_liquidity(
+                    limit=1, alignment_mode="knowledge_date", allow_conservative_bounds=True
+                )
+            )["latest"]["net_liquidity_usd_millions"] == 6000000.0
             assert (
                 await client.get_revisions("us.bea.nipa.real_gdp_qoq_saar", observation_end="2026-09-30")
             )["net_revision_delta"] == "0.5"
@@ -223,3 +231,16 @@ def test_async_client_all_core_methods() -> None:
             assert (await client.delete_webhook(webhook_id))["deleted"] is True
 
     asyncio.run(_run())
+
+
+def test_get_revisions_requires_observation_end_and_rejects_limit() -> None:
+    transport = httpx.MockTransport(lambda _: httpx.Response(200, json={}))
+    with KlamingoClient(api_key="klm_sbx_test", transport=transport) as client:
+        with pytest.raises(TypeError):
+            client.get_revisions("us.bea.nipa.real_gdp_qoq_saar")  # type: ignore[call-arg]
+        with pytest.raises(TypeError):
+            client.get_revisions(
+                "us.bea.nipa.real_gdp_qoq_saar",
+                observation_end="2026-06-30",
+                limit=5,  # type: ignore[call-arg]
+            )

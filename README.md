@@ -10,15 +10,15 @@ Official public developer repository for **[Klamingo Financial & Macro Intellige
 ## What's Inside
 - **25 normalized series across 10 federal sources** + 2 real-time event feeds (SEC Form 8-K, FOMC policy)
 - **7 hosted MCP tools** (`list_datasets`, `get_macro_as_of`, `get_net_liquidity_as_of`, `get_commodities_snapshot`, `get_sec_8k_events`, `get_fed_policy_events`, `compare_revisions`)
-- `sdks/python` — Official Python SDK (`pip install klamingo`, v0.2.0)
-- `sdks/typescript` — Official TypeScript SDK (`npm install @klamingo/sdk`, v0.2.0)
+- `sdks/python` — Official Python SDK (`pip install klamingo`, v0.3.0)
+- `sdks/typescript` — Official TypeScript SDK (`npm install @klamingo/sdk`, v0.3.0)
 - `examples/` — 3 runnable quant scripts (Net Liquidity regime, EIA/COT energy scanner, SEC 8-K materiality router)
 - `skills/klamingo-macro-intel/SKILL.md` — Cross-agent skill for Claude Code, Codex, and Cursor
 - `gemini-extension.json` & `GEMINI.md` — Native Gemini CLI extension
 
 ## Quick Start
 1. Inspect live PostgreSQL previews without signing up at https://api.klamingo.dev
-2. Generate a free Sandbox API key at https://api.klamingo.dev (9 instant requests/mo; unmetered catalog/MCP discovery)
+2. Generate a free Sandbox API key at https://api.klamingo.dev (9 instant requests/mo; 100 requests/mo after free email OTP verification; unmetered catalog/MCP discovery)
 3. Run an example:
    ```bash
    export KLAMINGO_API_KEY="klm_..."

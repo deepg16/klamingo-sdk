@@ -12,6 +12,7 @@ interface CapturedCall {
 test("KlamingoClient wraps all REST and webhook endpoints with exact query serialization", async () => {
   const calls: CapturedCall[] = [];
   const recordId = "11111111-2222-3333-4444-555555555555";
+  const eventRecordId = "66666666-7777-8888-9999-000000000000";
   const webhookId = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee";
 
   const mockFetch: typeof globalThis.fetch = async (input, init) => {
@@ -45,9 +46,59 @@ test("KlamingoClient wraps all REST and webhook endpoints with exact query seria
     if (url.pathname === "/v1/revisions") {
       return json({ series_id: "us.bea.nipa.real_gdp_qoq_saar", revision_count: 3, net_revision_delta: "0.5" });
     }
-    if (url.pathname === "/v1/events") return json({ count: 2, events: [] });
+    if (url.pathname === "/v1/events") {
+      return json({
+        count: 2,
+        events: [
+          {
+            event_id: eventRecordId,
+            domain_id: "corporate.us.sec_filings",
+            event_type: "sec.8k.earnings_release",
+            source_id: "sec_edgar_8k",
+            source_event_id: "0000320193-26-000101",
+            cik: "0000320193",
+            ticker: "AAPL",
+            published_at: "2026-12-18T21:00:00Z",
+            first_seen_at: "2026-12-18T21:00:10Z",
+            available_at: "2026-12-18T21:00:12Z",
+            payload_json: {},
+            raw_s3_uri: "s3://bucket/raw.json.gz",
+            raw_sha256: "b".repeat(64),
+            source_url: "https://www.sec.gov/Archives/edgar/data/320193/example",
+            supersedes_id: null,
+            materiality_tier: "critical",
+            market_session: "after_hours",
+            is_amendment: true,
+            prior_8k_accession: "0000320193-26-000090",
+            parent_match_status: "matched",
+          },
+        ],
+      });
+    }
     if (url.pathname === `/v1/provenance/${recordId}`) {
-      return json({ record_id: recordId, raw_sha256: "a".repeat(64) });
+      return json({
+        record_kind: "observation",
+        record_id: recordId,
+        series_id: "us.bea.nipa.real_gdp_qoq_saar",
+        raw_sha256: "a".repeat(64),
+        hash_algorithm: "sha256",
+        hash_scope: "uncompressed_archive_bytes",
+        evidence_format: "xlsx",
+        parser_version: "bea_archive_xlsx_v1",
+      });
+    }
+    if (url.pathname === `/v1/provenance/${eventRecordId}`) {
+      return json({
+        record_kind: "event",
+        event_id: eventRecordId,
+        domain_id: "corporate.us.sec_filings",
+        source_id: "sec_edgar_8k",
+        raw_sha256: "b".repeat(64),
+        hash_algorithm: "sha256",
+        hash_scope: "uncompressed_archive_bytes",
+        evidence_format: "atom_xml",
+        parser_version: "sec_edgar_8k_v1",
+      });
     }
     if (url.pathname === "/v1/status/health") {
       return json({ status: "healthy", uptime_30d_percent: 100.0, sources: {}, canary: {} });
@@ -70,7 +121,7 @@ test("KlamingoClient wraps all REST and webhook endpoints with exact query seria
     return json({ detail: "Not found" }, 404);
   };
 
-  assert.equal(SDK_VERSION, "0.2.0");
+  assert.equal(SDK_VERSION, "0.3.0");
   const client = new KlamingoClient({ apiKey: "klm_sbx_ts_test", fetch: mockFetch });
 
   assert.equal((await client.getCatalog()).count, 25);
@@ -92,7 +143,10 @@ test("KlamingoClient wraps all REST and webhook endpoints with exact query seria
       await client.getNetLiquidity({
         asOf: new Date("2026-12-18T22:00:00Z"),
         timeMode: "source_known",
+        alignmentMode: "observation_date",
+        calendarTimezone: "America/New_York",
         limit: 5,
+        allowConservativeBounds: false,
       })
     ).latest?.net_liquidity_usd_millions,
     5950000.0,
@@ -101,25 +155,36 @@ test("KlamingoClient wraps all REST and webhook endpoints with exact query seria
     (
       await client.getRevisions("us.bea.nipa.real_gdp_qoq_saar", {
         observationEnd: "2026-09-30",
-        limit: 10,
       })
     ).net_revision_delta,
     "0.5",
   );
-  assert.equal(
-    (
-      await client.getEvents({
-        domainId: "macro.us.fed_policy",
-        sourceId: "fed_board_rss",
-        eventType: "fed.fomc.statement",
-        asOf: "2026-12-18T21:00:00Z",
-        timeMode: "source_known",
-        limit: 10,
-      })
-    ).count,
-    2,
-  );
-  assert.equal((await client.getProvenance(recordId)).record_id, recordId);
+  const evRes = await client.getEvents({
+    domainId: "macro.us.fed_policy",
+    sourceId: "fed_board_rss",
+    eventType: "fed.fomc.statement",
+    asOf: "2026-12-18T21:00:00Z",
+    timeMode: "source_known",
+    limit: 10,
+  });
+  assert.equal(evRes.count, 2);
+  assert.equal(evRes.events[0]?.materiality_tier, "critical");
+  assert.equal(evRes.events[0]?.parent_match_status, "matched");
+  assert.equal(evRes.events[0]?.prior_8k_accession, "0000320193-26-000090");
+
+  const obsProv = await client.getProvenance(recordId);
+  assert.equal(obsProv.record_kind, "observation");
+  if (obsProv.record_kind === "observation") {
+    assert.equal(obsProv.record_id, recordId);
+    assert.equal(obsProv.hash_scope, "uncompressed_archive_bytes");
+    assert.equal(obsProv.evidence_format, "xlsx");
+  }
+  const evProv = await client.getProvenance(eventRecordId);
+  assert.equal(evProv.record_kind, "event");
+  if (evProv.record_kind === "event") {
+    assert.equal(evProv.event_id, eventRecordId);
+    assert.equal(evProv.hash_algorithm, "sha256");
+  }
   assert.equal((await client.getHealth()).status, "healthy");
   assert.equal((await client.listWebhooks()).count, 1);
   assert.equal(
@@ -152,14 +217,22 @@ test("KlamingoClient wraps all REST and webhook endpoints with exact query seria
   const liqSearch = calls[2].url.searchParams;
   assert.equal(liqSearch.get("as_of"), "2026-12-18T22:00:00.000Z");
   assert.equal(liqSearch.get("time_mode"), "source_known");
+  assert.equal(liqSearch.get("alignment_mode"), "observation_date");
+  assert.equal(liqSearch.get("calendar_timezone"), "America/New_York");
   assert.equal(liqSearch.get("limit"), "5");
+  assert.equal(liqSearch.get("allow_conservative_bounds"), "false");
+
+  const revSearch = calls[3].url.searchParams;
+  assert.equal(revSearch.get("series_id"), "us.bea.nipa.real_gdp_qoq_saar");
+  assert.equal(revSearch.get("observation_end"), "2026-09-30");
+  assert.equal(revSearch.get("limit"), null);
 
   const evSearch = calls[4].url.searchParams;
   assert.equal(evSearch.get("source_id"), "fed_board_rss");
   assert.equal(evSearch.get("as_of"), "2026-12-18T21:00:00Z");
   assert.equal(evSearch.get("time_mode"), "source_known");
 
-  assert.deepEqual(JSON.parse(calls[8].body ?? "{}"), {
+  assert.deepEqual(JSON.parse(calls[9].body ?? "{}"), {
     target_url: "https://hooks.example.com/klamingo",
     domains: ["corporate.us.sec_filings"],
     event_types: ["sec.8k.earnings_release"],

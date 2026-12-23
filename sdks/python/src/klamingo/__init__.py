@@ -4,6 +4,7 @@ from klamingo.client import (
     DEFAULT_BASE_URL,
     DEFAULT_TIMEOUT,
     SDK_VERSION,
+    AlignmentMode,
     AsyncKlamingoClient,
     KlamingoClient,
     TimeMode,
@@ -16,6 +17,7 @@ __version__ = SDK_VERSION
 __all__ = [
     "DEFAULT_BASE_URL",
     "DEFAULT_TIMEOUT",
+    "AlignmentMode",
     "AsyncKlamingoClient",
     "KlamingoAPIError",
     "KlamingoClient",

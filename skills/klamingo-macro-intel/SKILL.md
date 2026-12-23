@@ -31,9 +31,9 @@ Get an instant Sandbox key (`klm_sbx_...`) at `https://api.klamingo.dev`. Discov
 | Discover available series & units | `list_datasets` | *(none)* |
 | Point-in-time macro/auction/energy series + analytics | `get_macro_as_of` | `series_id`, `as_of`, `time_mode`, `limit` |
 | Audit GDP / NFP / EIA revision history | `compare_revisions` | `series_id`, `observation_end` |
-| U.S. Net Liquidity (Fed Assets - TGA - ON RRP) | `get_net_liquidity_as_of` | `as_of`, `time_mode`, `limit` |
+| U.S. Net Liquidity (Fed Assets - TGA - ON RRP) | `get_net_liquidity_as_of` | `as_of`, `time_mode`, `alignment_mode`, `allow_conservative_bounds`, `limit` |
 | WTI or NatGas inventory + COT positioning | `get_commodities_snapshot` | `commodity` (`"wti"` or `"natgas"`) |
-| Structured SEC Form 8-K corporate filings | `get_sec_8k_events` | `ticker`, `event_type`, `limit` |
+| Structured SEC Form 8-K corporate filings | `get_sec_8k_events` | `ticker`, `event_type`, `as_of`, `time_mode`, `limit` |
 | Federal Reserve FOMC & policy RSS releases | `get_fed_policy_events` | `limit` |
 
 ## 3. Point-in-Time Query Patterns (`source_known` vs `platform_known`)

@@ -22,7 +22,7 @@ import type {
 
 export const DEFAULT_BASE_URL = "https://api.klamingo.dev";
 export const DEFAULT_TIMEOUT_MS = 15_000;
-export const SDK_VERSION = "0.2.0";
+export const SDK_VERSION = "0.3.0";
 
 function serializeDateOrTimestamp(value: string | Date | undefined, dateOnly = false): string | undefined {
   if (value === undefined) {
@@ -117,18 +117,20 @@ export class KlamingoClient {
     return this.request<NetLiquidityResponse>("GET", "/v1/derived/net-liquidity", {
       as_of: serializeDateOrTimestamp(params.asOf, false),
       time_mode: params.timeMode ?? "source_known",
+      alignment_mode: params.alignmentMode ?? "knowledge_date",
+      calendar_timezone: params.calendarTimezone,
       limit: params.limit ?? 30,
+      allow_conservative_bounds: params.allowConservativeBounds ?? true,
     });
   }
 
   async getRevisions(
     seriesId: string,
-    params: GetRevisionsParams = {},
+    params: GetRevisionsParams,
   ): Promise<RevisionsResponse> {
     return this.request<RevisionsResponse>("GET", "/v1/revisions", {
       series_id: seriesId,
       observation_end: serializeDateOrTimestamp(params.observationEnd, true),
-      limit: params.limit,
     });
   }
 
