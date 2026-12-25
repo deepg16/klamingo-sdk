@@ -121,7 +121,7 @@ test("KlamingoClient wraps all REST and webhook endpoints with exact query seria
     return json({ detail: "Not found" }, 404);
   };
 
-  assert.equal(SDK_VERSION, "0.3.0");
+  assert.equal(SDK_VERSION, "0.3.1");
   const client = new KlamingoClient({ apiKey: "klm_sbx_ts_test", fetch: mockFetch });
 
   assert.equal((await client.getCatalog()).count, 25);

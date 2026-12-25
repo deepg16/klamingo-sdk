@@ -58,7 +58,7 @@ def test_sync_client_all_endpoints_and_query_serialization() -> None:
         return httpx.Response(404, json={"detail": "Not found"})
 
     transport = httpx.MockTransport(handler)
-    assert __version__ == "0.3.0"
+    assert __version__ == "0.3.1"
     with KlamingoClient(api_key="klm_sbx_test123", transport=transport) as client:
         assert client.get_catalog()["count"] == 25
         obs = client.get_observations(

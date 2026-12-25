@@ -15,7 +15,7 @@ if TYPE_CHECKING:
 
 DEFAULT_BASE_URL = "https://api.klamingo.dev"
 DEFAULT_TIMEOUT = 15.0
-SDK_VERSION = "0.3.0"
+SDK_VERSION = "0.3.1"
 
 TimeMode = Literal["source_known", "platform_known"]
 AlignmentMode = Literal["knowledge_date", "observation_date"]

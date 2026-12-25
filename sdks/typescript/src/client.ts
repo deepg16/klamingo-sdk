@@ -22,7 +22,7 @@ import type {
 
 export const DEFAULT_BASE_URL = "https://api.klamingo.dev";
 export const DEFAULT_TIMEOUT_MS = 15_000;
-export const SDK_VERSION = "0.3.0";
+export const SDK_VERSION = "0.3.1";
 
 function serializeDateOrTimestamp(value: string | Date | undefined, dateOnly = false): string | undefined {
   if (value === undefined) {
