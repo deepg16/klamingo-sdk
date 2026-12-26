@@ -5,13 +5,13 @@ Official public developer repository for **[Klamingo Financial & Macro Intellige
 - **Live No-Signup Data Console:** https://api.klamingo.dev
 - **API Reference & Docs:** https://api.klamingo.dev/docs
 - **Live System Status:** https://api.klamingo.dev/status
-- **Hosted Streamable HTTP MCP Endpoint:** `https://api.klamingo.dev/mcp` (Official MCP Registry: `io.github.deepg16/klamingo@1.1.0`)
+- **Hosted Streamable HTTP MCP Endpoint:** `https://api.klamingo.dev/mcp` (Official MCP Registry: `dev.klamingo/klamingo`)
 
 ## What's Inside
 - **25 normalized series across 10 federal sources** + 2 real-time event feeds (SEC Form 8-K, FOMC policy)
 - **7 hosted MCP tools** (`list_datasets`, `get_macro_as_of`, `get_net_liquidity_as_of`, `get_commodities_snapshot`, `get_sec_8k_events`, `get_fed_policy_events`, `compare_revisions`)
-- `sdks/python` — Official Python SDK (`pip install klamingo`, v0.3.1)
-- `sdks/typescript` — Official TypeScript SDK (`npm install @klamingo/sdk`, v0.3.1)
+- `sdks/python` — Official Python SDK (`pip install klamingo`, v0.3.2)
+- `sdks/typescript` — Official TypeScript SDK (`npm install @klamingo/sdk`, v0.3.2)
 - `examples/` — 3 runnable quant scripts (Net Liquidity regime, EIA/COT energy scanner, SEC 8-K materiality router)
 - `skills/klamingo-macro-intel/SKILL.md` — Cross-agent skill for Claude Code, Codex, and Cursor
 - `gemini-extension.json` & `GEMINI.md` — Native Gemini CLI extension

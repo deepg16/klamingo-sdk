@@ -15,7 +15,7 @@ if TYPE_CHECKING:
 
 DEFAULT_BASE_URL = "https://api.klamingo.dev"
 DEFAULT_TIMEOUT = 15.0
-SDK_VERSION = "0.3.1"
+SDK_VERSION = "0.3.2"
 
 TimeMode = Literal["source_known", "platform_known"]
 AlignmentMode = Literal["knowledge_date", "observation_date"]
@@ -152,12 +152,33 @@ class KlamingoClient:
         self,
         series_id: str,
         observation_end: str | date,
+        *,
+        as_of: str | datetime | None = None,
+        time_mode: TimeMode | None = None,
+        allow_conservative_bounds: bool | None = None,
+        snapshot_id: int | None = None,
+        publication_id: int | None = None,
+        correction_version: int | None = None,
+        query_policy_version: str | None = None,
     ) -> dict[str, Any]:
-        """Retrieve full append-only revision history and net delta for a period."""
+        """Retrieve append-only revision history and net delta for a period."""
         params = _compact_params(
             {
                 "series_id": series_id,
                 "observation_end": _serialize_temporal(observation_end),
+                "as_of": _serialize_temporal(as_of),
+                "time_mode": time_mode,
+                "allow_conservative_bounds": (
+                    "true"
+                    if allow_conservative_bounds
+                    else "false"
+                    if allow_conservative_bounds is not None
+                    else None
+                ),
+                "snapshot_id": snapshot_id,
+                "publication_id": publication_id,
+                "correction_version": correction_version,
+                "query_policy_version": query_policy_version,
             }
         )
         return self._request("GET", "/v1/revisions", params=params)
@@ -338,12 +359,33 @@ class AsyncKlamingoClient:
         self,
         series_id: str,
         observation_end: str | date,
+        *,
+        as_of: str | datetime | None = None,
+        time_mode: TimeMode | None = None,
+        allow_conservative_bounds: bool | None = None,
+        snapshot_id: int | None = None,
+        publication_id: int | None = None,
+        correction_version: int | None = None,
+        query_policy_version: str | None = None,
     ) -> dict[str, Any]:
-        """Retrieve full append-only revision history and net delta for a period."""
+        """Retrieve append-only revision history and net delta for a period."""
         params = _compact_params(
             {
                 "series_id": series_id,
                 "observation_end": _serialize_temporal(observation_end),
+                "as_of": _serialize_temporal(as_of),
+                "time_mode": time_mode,
+                "allow_conservative_bounds": (
+                    "true"
+                    if allow_conservative_bounds
+                    else "false"
+                    if allow_conservative_bounds is not None
+                    else None
+                ),
+                "snapshot_id": snapshot_id,
+                "publication_id": publication_id,
+                "correction_version": correction_version,
+                "query_policy_version": query_policy_version,
             }
         )
         return await self._request("GET", "/v1/revisions", params=params)

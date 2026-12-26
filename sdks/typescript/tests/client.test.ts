@@ -121,7 +121,7 @@ test("KlamingoClient wraps all REST and webhook endpoints with exact query seria
     return json({ detail: "Not found" }, 404);
   };
 
-  assert.equal(SDK_VERSION, "0.3.1");
+  assert.equal(SDK_VERSION, "0.3.2");
   const client = new KlamingoClient({ apiKey: "klm_sbx_ts_test", fetch: mockFetch });
 
   assert.equal((await client.getCatalog()).count, 25);
@@ -225,6 +225,9 @@ test("KlamingoClient wraps all REST and webhook endpoints with exact query seria
   const revSearch = calls[3].url.searchParams;
   assert.equal(revSearch.get("series_id"), "us.bea.nipa.real_gdp_qoq_saar");
   assert.equal(revSearch.get("observation_end"), "2026-09-30");
+  assert.equal(revSearch.get("time_mode"), null);
+  assert.equal(revSearch.get("as_of"), null);
+  assert.equal(revSearch.get("allow_conservative_bounds"), null);
   assert.equal(revSearch.get("limit"), null);
 
   const evSearch = calls[4].url.searchParams;
@@ -278,4 +281,60 @@ test("KlamingoClient throws KlamingoAPIError with statusCode, body, and rateLimi
       return true;
     },
   );
+});
+
+test("KlamingoClient.getRevisions serializes timeMode, asOf, allowConservativeBounds, and replay pins", async () => {
+  const urls: URL[] = [];
+  const mockFetch: typeof globalThis.fetch = async (input) => {
+    urls.push(new URL(typeof input === "string" ? input : input.toString()));
+    return new Response(
+      JSON.stringify({
+        series_id: "us.bls.cpi_u.all_items_sa",
+        observation_end: "2025-11-30",
+        revision_count: 2,
+        initial_value: "325.031",
+        latest_value: "325.063",
+        net_revision_delta: "0.032",
+        revisions: [],
+      }),
+      { status: 200, headers: { "Content-Type": "application/json" } },
+    );
+  };
+
+  const client = new KlamingoClient({ apiKey: "klm_sbx_rev_ts", fetch: mockFetch });
+  const res1 = await client.getRevisions("us.bls.cpi_u.all_items_sa", {
+    observationEnd: "2025-11-30",
+    timeMode: "source_known",
+    asOf: "2026-03-01T00:00:00Z",
+    allowConservativeBounds: false,
+    snapshotId: 650,
+    correctionVersion: 4,
+    queryPolicyVersion: "2026-12-24.v1",
+  });
+  assert.equal(res1.revision_count, 2);
+
+  await client.getRevisions("us.bls.cpi_u.all_items_sa", {
+    observationEnd: new Date("2025-11-30T00:00:00Z"),
+    timeMode: "platform_known",
+    asOf: new Date("2026-03-01T00:00:00Z"),
+    allowConservativeBounds: true,
+    publicationId: 650,
+  });
+
+  const q1 = urls[0].searchParams;
+  assert.equal(q1.get("series_id"), "us.bls.cpi_u.all_items_sa");
+  assert.equal(q1.get("observation_end"), "2025-11-30");
+  assert.equal(q1.get("time_mode"), "source_known");
+  assert.equal(q1.get("as_of"), "2026-03-01T00:00:00Z");
+  assert.equal(q1.get("allow_conservative_bounds"), "false");
+  assert.equal(q1.get("snapshot_id"), "650");
+  assert.equal(q1.get("correction_version"), "4");
+  assert.equal(q1.get("query_policy_version"), "2026-12-24.v1");
+
+  const q2 = urls[1].searchParams;
+  assert.equal(q2.get("observation_end"), "2025-11-30");
+  assert.equal(q2.get("time_mode"), "platform_known");
+  assert.equal(q2.get("as_of"), "2026-03-01T00:00:00.000Z");
+  assert.equal(q2.get("allow_conservative_bounds"), "true");
+  assert.equal(q2.get("publication_id"), "650");
 });

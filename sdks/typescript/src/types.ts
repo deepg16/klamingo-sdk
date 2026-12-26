@@ -138,11 +138,23 @@ export interface NetLiquidityResponse {
 
 export interface GetRevisionsParams {
   observationEnd: string | Date;
+  asOf?: string | Date;
+  timeMode?: TimeMode;
+  allowConservativeBounds?: boolean;
+  snapshotId?: number;
+  publicationId?: number;
+  correctionVersion?: number;
+  queryPolicyVersion?: string;
 }
 
 export interface RevisionsResponse {
   series_id: string;
   observation_end: string;
+  as_of?: string | null;
+  time_mode?: TimeMode | null;
+  snapshot_id?: number | null;
+  correction_version?: number | null;
+  query_policy_version?: string | null;
   revision_count: number;
   initial_value: string | null;
   latest_value: string | null;

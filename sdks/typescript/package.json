@@ -1,6 +1,6 @@
 {
   "name": "@klamingo/sdk",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "description": "Official zero-dependency TypeScript SDK for the Klamingo API (macro, liquidity, SEC 8-K, and outbound webhooks).",
   "author": "Klamingo <hello@klamingo.dev>",
   "homepage": "https://api.klamingo.dev",

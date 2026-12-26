@@ -22,7 +22,7 @@ import type {
 
 export const DEFAULT_BASE_URL = "https://api.klamingo.dev";
 export const DEFAULT_TIMEOUT_MS = 15_000;
-export const SDK_VERSION = "0.3.1";
+export const SDK_VERSION = "0.3.2";
 
 function serializeDateOrTimestamp(value: string | Date | undefined, dateOnly = false): string | undefined {
   if (value === undefined) {
@@ -131,6 +131,13 @@ export class KlamingoClient {
     return this.request<RevisionsResponse>("GET", "/v1/revisions", {
       series_id: seriesId,
       observation_end: serializeDateOrTimestamp(params.observationEnd, true),
+      as_of: serializeDateOrTimestamp(params.asOf, false),
+      time_mode: params.timeMode,
+      allow_conservative_bounds: params.allowConservativeBounds,
+      snapshot_id: params.snapshotId,
+      publication_id: params.publicationId,
+      correction_version: params.correctionVersion,
+      query_policy_version: params.queryPolicyVersion,
     });
   }
 

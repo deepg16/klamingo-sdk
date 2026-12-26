@@ -58,7 +58,7 @@ def test_sync_client_all_endpoints_and_query_serialization() -> None:
         return httpx.Response(404, json={"detail": "Not found"})
 
     transport = httpx.MockTransport(handler)
-    assert __version__ == "0.3.1"
+    assert __version__ == "0.3.2"
     with KlamingoClient(api_key="klm_sbx_test123", transport=transport) as client:
         assert client.get_catalog()["count"] == 25
         obs = client.get_observations(
@@ -244,3 +244,93 @@ def test_get_revisions_requires_observation_end_and_rejects_limit() -> None:
                 observation_end="2026-06-30",
                 limit=5,  # type: ignore[call-arg]
             )
+
+
+def test_get_revisions_dual_time_and_replay_pin_serialization() -> None:
+    captured: list[dict[str, str]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert request.url.path == "/v1/revisions"
+        captured.append(dict(request.url.params))
+        return httpx.Response(
+            200,
+            json={
+                "series_id": "us.bls.cpi_u.all_items_sa",
+                "observation_end": "2025-11-30",
+                "revision_count": 2,
+                "revisions": [],
+            },
+        )
+
+    transport = httpx.MockTransport(handler)
+    with KlamingoClient(api_key="klm_sbx_rev", transport=transport) as client:
+        client.get_revisions(
+            "us.bls.cpi_u.all_items_sa",
+            observation_end="2025-11-30",
+            time_mode="source_known",
+            as_of="2026-03-01T00:00:00Z",
+            allow_conservative_bounds=False,
+            snapshot_id=650,
+            correction_version=4,
+            query_policy_version="2026-12-24.v1",
+        )
+        client.get_revisions(
+            "us.bls.cpi_u.all_items_sa",
+            observation_end=date(2025, 11, 30),
+            time_mode="platform_known",
+            as_of=datetime(2026, 3, 1, 0, 0, tzinfo=UTC),
+            allow_conservative_bounds=True,
+            publication_id=650,
+        )
+
+    assert captured[0] == {
+        "series_id": "us.bls.cpi_u.all_items_sa",
+        "observation_end": "2025-11-30",
+        "as_of": "2026-03-01T00:00:00Z",
+        "time_mode": "source_known",
+        "allow_conservative_bounds": "false",
+        "snapshot_id": "650",
+        "correction_version": "4",
+        "query_policy_version": "2026-12-24.v1",
+    }
+    assert captured[1] == {
+        "series_id": "us.bls.cpi_u.all_items_sa",
+        "observation_end": "2025-11-30",
+        "as_of": "2026-03-01T00:00:00+00:00",
+        "time_mode": "platform_known",
+        "allow_conservative_bounds": "true",
+        "publication_id": "650",
+    }
+
+
+def test_async_get_revisions_dual_time_serialization() -> None:
+    captured: list[dict[str, str]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        captured.append(dict(request.url.params))
+        return httpx.Response(200, json={"series_id": "us.bls.cpi_u.all_items_sa", "revision_count": 2})
+
+    async def _run() -> None:
+        transport = httpx.MockTransport(handler)
+        async with AsyncKlamingoClient(api_key="klm_sbx_rev_async", transport=transport) as client:
+            res = await client.get_revisions(
+                "us.bls.cpi_u.all_items_sa",
+                observation_end="2025-11-30",
+                time_mode="source_known",
+                as_of="2026-03-01T00:00:00Z",
+                allow_conservative_bounds=True,
+                query_policy_version="2026-12-24.v1",
+            )
+            assert res["revision_count"] == 2
+
+    asyncio.run(_run())
+    assert captured == [
+        {
+            "series_id": "us.bls.cpi_u.all_items_sa",
+            "observation_end": "2025-11-30",
+            "as_of": "2026-03-01T00:00:00Z",
+            "time_mode": "source_known",
+            "allow_conservative_bounds": "true",
+            "query_policy_version": "2026-12-24.v1",
+        }
+    ]
